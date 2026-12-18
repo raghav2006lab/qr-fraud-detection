@@ -38,3 +38,24 @@ def test_drift_check_runs():
 def test_analyze_url_result_is_json_serializable():
     import json
     json.dumps(det.analyze_url("http://paypal-verify-account.tk/login.php?id=1"))
+
+
+def test_brand_impersonation_flags_brand_in_digit_heavy_domain():
+    match = det._detect_brand_impersonation(
+        "https://allegro.id4782531.shop/"
+    )
+    assert match is not None
+    assert match["brand"] == "allegro"
+    assert match["registrable_domain"] == "id4782531.shop"
+
+
+def test_official_brand_domain_is_not_flagged():
+    assert det._detect_brand_impersonation("https://www.paypal.com/signin") is None
+
+
+def test_generic_shop_tld_is_not_enough_to_flag_domain():
+    assert det._detect_brand_impersonation("https://my-store.shop/products") is None
+
+
+def test_brand_name_in_main_domain_without_digit_heavy_impersonation_is_not_flagged():
+    assert det._detect_brand_impersonation("https://allegro-shop.example/") is None
