@@ -752,12 +752,15 @@ class HybridFraudDetector:
             if brand_match:
                 brand = brand_match["brand"]
                 risk_factors.append(
-                    f"Possible {brand} brand impersonation: brand appears in a subdomain "
-                    f"of unrelated domain {brand_match['registrable_domain']}"
+                    f"Possible {brand} brand impersonation pattern: brand appears in a subdomain "
+                    f"of unrelated domain {brand_match['registrable_domain']}; verify domain ownership "
+                    f"and live reputation before treating it as fraudulent"
                 )
-                is_fraud_flag = True
-                risk_level = "High"
-                detection_method = "machine_learning+brand_impersonation_rule"
+                # This is an advisory signal, not proof of fraud. In particular,
+                # a parked or benign page can share the same URL shape.
+                if risk_level in {"Safe", "Low", "Unknown"}:
+                    risk_level = "Medium"
+                detection_method = "machine_learning+brand_pattern_review"
 
             # Add a final factor indicating the model's decision if it aligns with fraud
             # This clarifies *why* the risk level might be High/Critical even if few heuristics fire.
