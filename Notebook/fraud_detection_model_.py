@@ -201,6 +201,84 @@ class HybridFraudDetector:
     # ... add other helper methods here ...
 
 
+    def _detect_brand_impersonation(self, url):
+        """
+        Detect high-confidence brand impersonation patterns in hostnames.
+
+        This deliberately requires BOTH a known brand in a subdomain and a
+        digit-heavy unrelated registrable domain. A brand word or a generic
+        TLD by itself is never enough to label a URL as fraudulent.
+        """
+        known_brands = {
+            "allegro": {"allegro.pl"},
+            "paypal": {"paypal.com"},
+            "amazon": {"amazon.com", "amazon.in", "amazon.co.uk"},
+            "google": {"google.com", "google.co.in"},
+            "microsoft": {"microsoft.com"},
+            "apple": {"apple.com"},
+            "facebook": {"facebook.com"},
+            "instagram": {"instagram.com"},
+            "whatsapp": {"whatsapp.com"},
+            "netflix": {"netflix.com"},
+            "ebay": {"ebay.com"},
+            "paytm": {"paytm.com"},
+            "phonepe": {"phonepe.com"},
+            "sbi": {"sbi.co.in"},
+            "icici": {"icicibank.com"},
+            "hdfc": {"hdfcbank.com"},
+            "axisbank": {"axisbank.com"},
+        }
+        try:
+            raw = str(url).strip()
+            parsed = urllib.parse.urlsplit(raw if "://" in raw else "//" + raw)
+            host = (parsed.hostname or "").lower().strip(".")
+            if not host or re.fullmatch(r"\\d{1,3}(\\.\\d{1,3}){3}", host):
+                return None
+
+            labels = host.split(".")
+            # Handle common multi-label public suffixes without adding a dependency.
+            two_label_suffixes = {
+                "co.uk", "org.uk", "com.au", "net.au", "co.in", "firm.in",
+                "com.br", "com.cn", "com.tr", "com.mx", "co.nz", "co.jp",
+                "com.sg", "com.hk", "com.tw", "com.ua", "com.pl"
+            }
+            suffix_size = 2 if len(labels) >= 3 and ".".join(labels[-2:]) in two_label_suffixes else 1
+            if len(labels) <= suffix_size:
+                return None
+
+            registrable_label = labels[-suffix_size - 1]
+            registrable_domain = ".".join(labels[-suffix_size - 1:])
+            subdomain_labels = labels[:-suffix_size - 1]
+
+            if not subdomain_labels:
+                return None
+
+            digit_count = sum(ch.isdigit() for ch in registrable_label)
+            digit_ratio = digit_count / max(len(registrable_label), 1)
+            digit_heavy_unrelated_domain = digit_count >= 3 and digit_ratio >= 0.25
+            if not digit_heavy_unrelated_domain:
+                return None
+
+            for brand, official_domains in known_brands.items():
+                brand_in_subdomain = any(
+                    label == brand or label.startswith(brand + "-") or label.endswith("-" + brand)
+                    for label in subdomain_labels
+                )
+                official_host = any(
+                    host == official or host.endswith("." + official)
+                    for official in official_domains
+                )
+                if brand_in_subdomain and not official_host:
+                    return {
+                        "brand": brand,
+                        "host": host,
+                        "registrable_domain": registrable_domain,
+                    }
+            return None
+        except Exception:
+            logger.exception("Brand impersonation check failed for URL %s", str(url)[:100])
+            return None
+
     def load_real_data(self, file_path):
         """
         Loads labeled real-world URL data from a specified file.
@@ -595,9 +673,17 @@ class HybridFraudDetector:
 
             probabilities = self.link_model.predict_proba(features_scaled)[0]
             confidence = float(probabilities[prediction_int]) * 100
-
+            model_prediction = int(prediction_int)
+            model_confidence = round(confidence, 2)
+            classes = list(getattr(self.link_model, "classes_", [0, 1]))
+            fraud_class_index = classes.index(1) if 1 in classes else None
+            fraud_probability = (
+                float(probabilities[fraud_class_index]) * 100
+                if fraud_class_index is not None else 0.0
+            )
 
             is_fraud_flag = bool(prediction_int)
+            detection_method = "machine_learning"
 
             risk_level = 'Unknown'
             if is_fraud_flag:
@@ -658,6 +744,21 @@ class HybridFraudDetector:
                     risk_factors.append("Unusually many subdomains")
 
 
+            # A narrowly-scoped rule catches brand impersonation that lexical ML features
+            # can miss (for example, a known brand placed in front of a digit-heavy
+            # unrelated registrable domain). Generic TLDs such as .shop are not
+            # treated as fraudulent on their own.
+            brand_match = self._detect_brand_impersonation(url)
+            if brand_match:
+                brand = brand_match["brand"]
+                risk_factors.append(
+                    f"Possible {brand} brand impersonation: brand appears in a subdomain "
+                    f"of unrelated domain {brand_match['registrable_domain']}"
+                )
+                is_fraud_flag = True
+                risk_level = "High"
+                detection_method = "machine_learning+brand_impersonation_rule"
+
             # Add a final factor indicating the model's decision if it aligns with fraud
             # This clarifies *why* the risk level might be High/Critical even if few heuristics fire.
             if is_fraud_flag and not any("Flagged as fraudulent by the model" in factor for factor in risk_factors):
@@ -671,6 +772,10 @@ class HybridFraudDetector:
                 'url': url,
                 'is_fraud': is_fraud_flag,
                 'confidence': round(confidence, 2),
+                'model_confidence': model_confidence,
+                'fraud_probability': round(fraud_probability, 2),
+                'model_prediction': model_prediction,
+                'detection_method': detection_method,
                 'risk_level': risk_level,
                 # Use the original URL as item_data for history saving if it's not too long, otherwise use a snippet + type
                 # The backend's save_analysis_result determines the item_data string saved.
