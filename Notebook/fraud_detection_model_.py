@@ -232,7 +232,7 @@ class HybridFraudDetector:
             raw = str(url).strip()
             parsed = urllib.parse.urlsplit(raw if "://" in raw else "//" + raw)
             host = (parsed.hostname or "").lower().strip(".")
-            if not host or re.fullmatch(r"\\d{1,3}(\\.\\d{1,3}){3}", host):
+            if not host:
                 return None
 
             labels = host.split(".")
