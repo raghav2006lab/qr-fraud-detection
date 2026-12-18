@@ -148,16 +148,3 @@ Upload an image containing a QR code
   "risk_level": "Low"
 }
 ```
-## Screenshhot
-
-![alt text](images/image.png)
-
-## 👨‍💻 Contributors
-
-_Original project:_
-
-- Ritesh Brahmachari  
-- Satyabrata Panigrahi  
-- Tanisha Dutta
-
-_Extended by Raghav: real-data retraining, model comparison, feature fixes, drift check, tests, Docker._
