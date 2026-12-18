@@ -1,0 +1,91 @@
+{
+  "dataset": "malicious_phish.csv",
+  "rows_after_cleaning": 641113,
+  "train_rows": 512890,
+  "test_rows": 128223,
+  "label_mapping": "benign=0; phishing/malware/defacement=1",
+  "best_model": "XGBoost",
+  "results": [
+    {
+      "model": "LogisticRegression",
+      "accuracy": 0.7293075345296866,
+      "precision": 0.5872566997326735,
+      "recall": 0.6238499812241832,
+      "f1": 0.6050005121143495,
+      "roc_auc": 0.7620401191384402,
+      "confusion_matrix": [
+        [
+          66933,
+          18682
+        ],
+        [
+          16027,
+          26581
+        ]
+      ],
+      "train_seconds": 1.2
+    },
+    {
+      "model": "RandomForest",
+      "accuracy": 0.867753835115385,
+      "precision": 0.7636442123871976,
+      "recall": 0.8718785204656403,
+      "f1": 0.8141800449290449,
+      "roc_auc": 0.9491084691642272,
+      "confusion_matrix": [
+        [
+          74117,
+          11498
+        ],
+        [
+          5459,
+          37149
+        ]
+      ],
+      "train_seconds": 57.6
+    },
+    {
+      "model": "XGBoost",
+      "accuracy": 0.8807780195440755,
+      "precision": 0.7857307201572925,
+      "recall": 0.8816419451746151,
+      "f1": 0.8309278122476967,
+      "roc_auc": 0.9566350998361812,
+      "confusion_matrix": [
+        [
+          75371,
+          10244
+        ],
+        [
+          5043,
+          37565
+        ]
+      ],
+      "train_seconds": 20.4
+    }
+  ],
+  "feature_importance": {
+    "length": 0.009616546332836151,
+    "num_dots": 0.025863483548164368,
+    "num_slashes": 0.01598195545375347,
+    "num_digits": 0.01569937728345394,
+    "has_ip": 0.5363131761550903,
+    "has_at_symbol": 0.01911303587257862,
+    "keyword_count": 0.00979850348085165,
+    "domain_length": 0.010769755579531193,
+    "has_suspicious_tld": 0.023975107818841934,
+    "entropy": 0.010717897675931454,
+    "path_length": 0.03395717963576317,
+    "has_query": 0.02086280658841133,
+    "has_fragment": 0.021307164803147316,
+    "num_hyphens": 0.012968895956873894,
+    "num_subdomains": 0.013147974386811256,
+    "digit_ratio": 0.011470615863800049,
+    "num_params": 0.09848052263259888,
+    "has_risky_extension": 0.05293649807572365,
+    "path_depth": 0.015328536741435528,
+    "num_special_chars": 0.020264068618416786,
+    "has_port": 0.0037677932996302843,
+    "has_percent_encoding": 0.017659155651926994
+  }
+}
